@@ -25,6 +25,7 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 | `kamepon-article-style` | かめぽん流の技術記事執筆スタイル |
 | `macos-shell-config` | Use when migrating or configuring the macOS login shell. |
 | `monthly-album-watch` | 月次アルバム新作チェックbotの設定・実行・編集。Deezerで前月リリースのアルバムを取得。 |
+| `multi-agent-design` | Design or combine multiple AI agents. Evidence-based rules. |
 | `oss-pr-scout` | Use when shipping an upstream OSS PR from the user's stack. |
 | `personal-performance-os` | Use when coaching or planning the user on key decisions. |
 | `porting-skill-packs` | 外部スキル／エージェントパックの Hermes への移植 |
@@ -91,6 +92,7 @@ skills/
 ├── kamepon-article-style/
 ├── macos-shell-config/
 ├── monthly-album-watch/
+├── multi-agent-design/
 ├── oss-pr-scout/
 ├── personal-performance-os/
 ├── porting-skill-packs/
