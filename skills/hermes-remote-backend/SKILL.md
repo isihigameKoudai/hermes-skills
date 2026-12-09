@@ -93,7 +93,28 @@ In split-runtime (VPS gateway + Mac desktop):
 
 **Mechanism:** these read two different things. `hermes --version` reads the *installed checkout*; the Desktop app's `バックエンド` (and `/api/status`) reads the *running gateway process*. After `hermes update` advances the checkout, the running gateway keeps serving old code until it is actually restarted — so "Up to date" proves nothing about the process. The Desktop app's `クライアント` (Electron package) and `バックエンド` versions update on separate clocks, so they can legitimately differ too.
 
+**Correct update → restart sequence (system-scope gateway):**
+
+1. **Update as the `hermes` user, never under `sudo`.** `sudo hermes update` runs hermes with uid 0, which refuses to touch the uid-1000-owned checkout — `refusing to update /home/hermes/.hermes/hermes-agent: owned by uid 1000, not the current uid 0`. Run `ssh hermes@<vps> 'hermes update'` and let it finish (it also re-syncs plugins/skills across every profile and reinstalls default plugins — the "Already up to date!" line marks completion).
+2. **Restart the gateway as root, but with `HERMES_HOME` passed explicitly.** `sudo` resets `$HOME` to `/root`, so `sudo hermes gateway restart --system` resolves the wrong data root and errors (`no dependency environment is committed`, ownership refusal). The fix hermes itself prints in the update footer is the correct command:
+   ```bash
+   ssh -t hermes@<vps> 'sudo env HERMES_HOME=/home/hermes/.hermes hermes gateway restart --system'
+   ```
+3. **The dashboard is a separate system unit** (`hermes-dashboard.service`) that also needs its own root restart after an update:
+   `ssh -t hermes@<vps> 'sudo systemctl restart hermes-dashboard.service'`.
+4. **Verify the fleet, not just `--version`:** `hermes gateway status` prints a `Fleet version check` — a line like `default (pid N) @ <hash> — STALE (pre-update code)` means the process still serves old code; the warning clears and Main PID changes once the restart lands.
+
+**Trust the update footer.** `hermes update` prints the exact restart command for the current topology (it detects the supervisor scope, the data root, and whether the unit file is outdated). Read that footer and follow it rather than reconstructing the restart from memory — a wrong-scope restart silently keeps serving old code.
+
 **When a restart does NOT advance the version:** the live gateway is under a supervisor scope that `hermes gateway restart` is not hitting. Find the real PID (`hermes gateway status`) and check its parent (`ps -o pid,ppid,user,lstart,cmd -p <pid>`), then restart THAT scope — see "Duplicate gateway services" below. The process whose PPID is 1 is the live one; `sudo systemctl restart hermes-gateway` for the system scope (needs a tty — `sudo` over SSH fails without one).
+
+**`sudo hermes ...` breaks because `sudo` rewrites `$HOME` to `/root`** — hermes then resolves the wrong data root and hits `refusing to update /home/hermes/.hermes/hermes-agent: owned by uid 1000, not the current uid 0`. Correct order: finish the update as the *hermes* user first (`hermes update` — never under sudo), then restart/refresh the system unit as root with the data root pinned:
+
+```bash
+sudo env HERMES_HOME=/home/hermes/.hermes hermes gateway restart --system
+```
+
+`hermes gateway restart --system` both refreshes the unit definition and restarts; `sudo systemctl restart hermes-dashboard.service` restarts the Web dashboard. The dashboard unit may also want `sudo env HERMES_HOME=/home/hermes/.hermes hermes gateway install --system` to add `RestartPreventExitStatus=78` (else exit-78 crash-loops instead of parking).
 
 ## Duplicate gateway services (user + system) → exit-75 restart loop
 
