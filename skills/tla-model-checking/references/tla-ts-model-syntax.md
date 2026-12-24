@@ -98,7 +98,7 @@ export const editingInBounds = () =>
   editingCell === null || (editingCell.row < rows.length && editingCell.col < rows[0].length);
 ```
 
-`startEditing(1, 0)` then `deleteRow(0)` leaves `editingCell.row = 1` with one row left → invariant violated. Pattern to watch for: a mutator clears one derived field (e.g. selection) but not another (e.g. editing target). Before calling it a user-facing bug, check whether real UI paths reach it (for example an `onBlur` that commits editing before a toolbar click).
+`startEditing(1, 0)` then `deleteRow(0)` leaves `editingCell.row = 1` with one row left → invariant violated. Pattern to watch for: a mutator clears one derived field (e.g. selection) but not another (e.g. editing target). Before calling it a user-facing bug, check whether real UI paths reach it (for example an `onBlur` that commits editing before a toolbar click; a delete button limited to `selectedCell` cannot pass an arbitrary row). Modeling notes: arrow functions plus `.map`/`.filter` inside actions transpile fine, and a 2x2 `('' | 'a')[][]` state space still runs fast (95 states, depth 3).
 
 ## Limits to state when reporting
 
