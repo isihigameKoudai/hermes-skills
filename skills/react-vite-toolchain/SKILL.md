@@ -61,6 +61,15 @@ filtering fresh releases.
 
 - Pin to the newest version that is >= the age cutoff:
   `npm view <pkg> time --json` lists publish dates.
+- The cutoff applies to TRANSITIVE platform bindings too (`@tsrs/darwin-arm64`,
+  `@oxc-transform-react/binding-*`, …). Excluding only the top package
+  (`tsrs@7.1.0`) still fails until every `@tsrs/*@7.1.0` shard is excluded —
+  the install error lists all of them. Prefer the newest version that is
+  already >= the cutoff over wiring a glob of excludes.
+- `trustPolicy: no-downgrade` flags the OLD lockfile entry when its
+  `minimumReleaseAgeExclude` line is removed: `ERR_PNPM_TRUST_DOWNGRADE`
+  "possible package takeover". Keep the exclude, or run `pnpm clean --lockfile`
+  to drop the stale trusted entry before reinstall.
 - Do NOT add a package to `minimumReleaseAgeExclude` just to pull a fresh
   release in without asking the user — that is a deliberate security stance.
 
@@ -72,7 +81,31 @@ filtering fresh releases.
    cutoff).
 4. `pnpm peers check` — fix any unmet peer.
 5. `pnpm build` (this repo's build = `tsc && vite build`) — must pass.
-6. Grep `dist/` for `useMemoCache` to confirm the compiler transformed.
+6. `pnpm typecheck` (tsrs) + `pnpm lint` + `pnpm test` — the FULL gate. A major
+   bump almost always passes `build` but fails `typecheck` (type shape changed)
+   or `test` (hand-rolled mocks); do not stop at build.
+7. Grep `dist/` for `useMemoCache` to confirm the compiler transformed.
+
+## Major version upgrades
+
+A major bump rarely fails `build` — it fails `typecheck` (types added/removed)
+and `test` (hand-rolled mocks reimplement the old shape). Run the full gate and
+fix the breakage rather than reverting the major, unless the user decides
+otherwise.
+
+- **A type gaining a required member breaks every hand-rolled mock of it.** The
+  fix is to add the missing member to each mock object literal, not to loosen
+  the type. Grep the test tree for the SYMBOL before widening any signature —
+  the compiler error points at the mock literal, and there is usually one per
+  `*.test.ts` that constructs it.
+- **vitest 5: `new` on a `vi.fn()` whose implementation is an arrow function
+  throws `is not a constructor`** — the constructor call applies `new` to the
+  implementation itself. Make constructor mocks constructible:
+  `vi.fn().mockImplementation(function () { return instance; })`, never
+  `() => instance`.
+- **vitest 5 / Vite 8 warn on `__dirname` in config** (native config loader is
+  coming). Replace with `import.meta.dirname` or
+  `path.dirname(fileURLToPath(import.meta.url))` in `vitest.config.ts`.
 
 ## Pitfalls
 
