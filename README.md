@@ -33,6 +33,7 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 | `react-vite-toolchain` | Use when enabling React Compiler or bumping Vite/React deps. |
 | `service-business-launch` | サービスビジネスの立ち上げ（検証ファースト） |
 | `technical-writeup-from-logs` | 生ログ／トランスクリプトから事実確認済みの技術記事を書く |
+| `tla-model-checking` | Use when verifying TS/React state logic with TLA tools. |
 | `vite-bundle-optimization` | Use when shrinking a Vite/React bundle via code splitting. |
 
 > 機密情報（IP・メール・APIキー等）は自動マスクされて公開されます。
@@ -105,5 +106,7 @@ skills/
 ├── technical-writeup-from-logs/
 │   ├── references/
 │   └── templates/
+├── tla-model-checking/
+│   └── references/
 └── vite-bundle-optimization/
 ```
