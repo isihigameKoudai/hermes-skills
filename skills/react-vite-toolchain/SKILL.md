@@ -39,7 +39,35 @@ community plugin.
    it silently did not run; re-check the wiring. (Small/empty component trees
    legitimately produce no matches — treat absence as ambiguous there.)
 
-## Check peer ranges BEFORE pinning a peer/optional dep
+   ## Surface where the compiler bails out — oxlint, not eslint-plugin-react-hooks
+
+   The compiler SILENTLY skips any component/hook it cannot memoize (default
+   `panicThreshold: 'none'`) — the build gives no feedback. To see WHERE it opted
+   out, run the compiler validation-pass lint rules. oxlint implements them
+   natively (v1.79+), so ESLint / `eslint-plugin-react-hooks` is NOT required.
+
+   Rules (namespace `react/`): `immutability` (mutating props/state in render),
+   `refs` (reading `ref.current` during render), `purity` (`Date.now()` /
+   `Math.random()` in render), `static-components` (component defined inside a
+   component), `incompatible-library`, `invariant`, plus the manual-memo
+   validators `use-memo`, `void-use-memo`, `preserve-manual-memoization`.
+
+   - They are ON by default (correctness category) the moment the `react` plugin
+   is enabled, so `pnpm lint` already surfaces them. Listing them explicitly in
+   `.oxlintrc.json` only documents intent / pins them against future default
+   drift; set `error` to make a bailout actually gate lint-staged/CI. For
+   experimental codebases (shaders, mediapipe, tensorflow) keep `warn` — the
+   compiler will hit legitimate bailouts there.
+   - Verify the rules actually fire before trusting a clean run: drop a
+   deliberate `Math.random()`/`Date.now()` into a render body and expect
+   `react(purity)`. Zero findings on the real tree is a valid result, not proof
+   the rules are wired.
+   - The authoritative "was it compiled" signal is React DevTools' `Memo ✨`
+   badge (present = compiled). Lint detection has gaps — a bare
+   `props.items.sort()` may trip `typescript/require-array-sort-compare` but not
+   `react/immutability` — so a clean lint is necessary, not sufficient.
+
+   ## Check peer ranges BEFORE pinning a peer/optional dep
 
 `@vitejs/plugin-react` peer-depends on `oxc-transform-react` with a NARROW
 minor range (e.g. 6.3.1 demands `>=0.152.0 <0.157.0`). Pinning the latest
