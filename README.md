@@ -107,6 +107,7 @@ skills/
 │   ├── references/
 │   └── templates/
 ├── tla-model-checking/
-│   └── references/
+│   ├── references/
+│   └── templates/
 └── vite-bundle-optimization/
 ```
