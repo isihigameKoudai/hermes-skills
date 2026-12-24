@@ -1,0 +1,87 @@
+---
+name: react-vite-toolchain
+description: Use when enabling React Compiler or bumping Vite/React deps.
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [react, vite, oxc, react-compiler, pnpm, dependencies]
+    related_skills: [github]
+---
+
+# React / Vite toolchain: React Compiler & dependency upgrades
+
+## When to Use
+
+Enable/adopt the oxc (Rust) React Compiler in a Vite project, or bump
+dependencies in a pnpm React monorepo with trust policies. Applies whenever
+`compiler`, `oxc-transform-react`, or a peer-range / `minimumReleaseAge`
+question comes up.
+
+Adopting the oxc (Rust) React Compiler and safely bumping dependencies in a
+pnpm Vite + React project. Procedure first; pitfalls attached to the step they
+affect.
+
+## Enable the oxc (Rust) React Compiler
+
+Official path is the `@vitejs/plugin-react` `compiler` option — NOT a
+community plugin.
+
+1. devDependencies: `@vitejs/plugin-react` (>= 6.1) plus its optional peer
+   `oxc-transform-react`.
+2. `vite.config.ts`: `react({ compiler: true })`. Options ride the same key:
+   `compiler: { compilationMode: 'infer' | 'annotation' | 'all', ... }`.
+3. Verify it actually ran: `pnpm build`, then
+   `grep -r "useMemoCache" dist/assets/*.js`. `useMemoCache` is React
+   Compiler's memoization-cache hook — its presence in your OWN chunks proves
+   the transform fired. A clean build with `compiler` enabled but no match means
+   it silently did not run; re-check the wiring. (Small/empty component trees
+   legitimately produce no matches — treat absence as ambiguous there.)
+
+## Check peer ranges BEFORE pinning a peer/optional dep
+
+`@vitejs/plugin-react` peer-depends on `oxc-transform-react` with a NARROW
+minor range (e.g. 6.3.1 demands `>=0.152.0 <0.157.0`). Pinning the latest
+`oxc-transform-react` against an older plugin fails.
+
+- `npm view @vitejs/plugin-react peerDependencies` to read the accepted range,
+  then pin `oxc-transform-react` INSIDE it — do not mirror its own latest tag.
+- After every `pnpm install`, run `pnpm peers check`; it reports `unmet peer`
+  with the exact wanted range. Track it down to zero.
+
+## Respect the repo's pnpm trust policy
+
+Read `pnpm-workspace.yaml` before bumping. This monorepo sets
+`minimumReleaseAge` (minutes) + `minimumReleaseAgeStrict: true` + `trustPolicy`,
+so a package published within the cutoff is REFUSED at install (respecting
+`minimumReleaseAgeExclude`). Symptom: `npm view <pkg> version` shows something
+newer than what `pnpm outdated` lists as "latest" — that gap is the cutoff
+filtering fresh releases.
+
+- Pin to the newest version that is >= the age cutoff:
+  `npm view <pkg> time --json` lists publish dates.
+- Do NOT add a package to `minimumReleaseAgeExclude` just to pull a fresh
+  release in without asking the user — that is a deliberate security stance.
+
+## Order & gates
+
+1. Read `package.json` (root + each workspace) and `vite.config.*` first.
+2. Apply config + version edits.
+3. `pnpm install` — watch for trust-policy refusals (it prints publish date +
+   cutoff).
+4. `pnpm peers check` — fix any unmet peer.
+5. `pnpm build` (this repo's build = `tsc && vite build`) — must pass.
+6. Grep `dist/` for `useMemoCache` to confirm the compiler transformed.
+
+## Pitfalls
+
+- **Community `oxc-plugin-react-compiler` / `vite-plugin-oxc` double-import
+  React** → `Invalid hook call` at runtime. Use only the official
+  `@vitejs/plugin-react` `compiler` option.
+- **React Compiler must see JSX before any other transform.** The emotion
+  `css`-prop/pragma and constant/inline-element plugins rewrite JSX first and
+  break it. oxc runs the compiler before its own JSX transform, so don't add a
+  pre-JSX rewrite plugin on top.
+- **`react({ compiler: true })` defaults to `infer` mode.** If output looks
+  flaky, drop to `annotation` before assuming the compiler is broken.

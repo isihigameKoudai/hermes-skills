@@ -30,6 +30,7 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 | `oss-pr-scout` | Use when shipping an upstream OSS PR from the user's stack. |
 | `personal-performance-os` | Use when coaching or planning the user on key decisions. |
 | `porting-skill-packs` | 外部スキル／エージェントパックの Hermes への移植 |
+| `react-vite-toolchain` | Use when enabling React Compiler or bumping Vite/React deps. |
 | `service-business-launch` | サービスビジネスの立ち上げ（検証ファースト） |
 | `technical-writeup-from-logs` | 生ログ／トランスクリプトから事実確認済みの技術記事を書く |
 | `vite-bundle-optimization` | Use when shrinking a Vite/React bundle via code splitting. |
@@ -99,6 +100,7 @@ skills/
 ├── personal-performance-os/
 ├── porting-skill-packs/
 │   └── scripts/
+├── react-vite-toolchain/
 ├── service-business-launch/
 ├── technical-writeup-from-logs/
 │   ├── references/
