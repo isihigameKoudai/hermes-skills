@@ -59,7 +59,7 @@ Forbid cross-imports between sibling folders while still allowing within-folder 
 
 - `$1`…`$N` reference the capture groups of `from.path` (`$0` = the whole match); a `([^/]+)` in `to.path` is a bare matcher, not referenced.
 - Rules match RESOLVED paths, so `@/features/X` aliases and relative `../features/X` are caught by the same `to.path` regex.
-- When a newly-added boundary rule flags EXISTING violations, resolve them by moving the re-used code to a neutral home (`shared/components/`, or the `@utils/*` package) and repointing the importers — do NOT carve per-import exceptions, which defeat the boundary.
+- When a newly-added boundary rule flags EXISTING violations, fix them by relocating the re-used code to a neutral home and repointing the importers — never carve per-import exceptions (they defeat the boundary). Neutral homes by kind: `shared/ui/` for reusable UI (use `ui`, NOT `components` — this user dislikes the `components` name for shared UI), `shared/layouts/` for app-shell layout/navigation (root layout, header, menu, wired via the router `__root`), `@utils/*` for library code. A component used by only ONE feature belongs under that feature's dir instead.
 
 ## knip
 
