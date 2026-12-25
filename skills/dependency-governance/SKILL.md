@@ -37,12 +37,29 @@ Decide up front: direction/boundary → cruiser; dead code / unused deps → kni
 - `options.externalModuleResolutionStrategy: 'node_modules'` makes `@scope/*` workspace imports resolve to `packages/*` realpaths — the layering `to.path` regexes depend on this.
 - `options.enhancedResolveOptions.conditionNames: ['import','require','node','default']` — without it, ESM-only deps (vite, etc.) false-positive on `not-to-unresolvable`.
 - `options.tsConfig.fileName` points at the root tsconfig that carries the `@/*` alias.
+- `options.exclude: { path: '^(.../dist|coverage)/' }` — exclude build output and generated dirs from the cruise. Cruising a top-level dir (`depcruise packages apps`) picks up `apps/web/dist/` after a `build` and explodes with hundreds of false positives (circular imports INSIDE minified chunks). Add it up front, before the first real run, not after you see the noise.
 - Optional license gate: `to.license` / `to.licenseNot` (regex) match the dependency's SPDX license — `{ to: { license: 'GPL' } }` substring-matches GPL/LGPL/AGPL. Not enabled by any default config; add explicitly. Detection reads only a STRING `license` field from the dep's package.json — object-form `{ "type": "MIT" }` is silently missed. Prove the matcher fires by pointing a throwaway `--config` at `'MIT'` and confirming many hits (`pnpm exec depcruise`, not the bare bin — `.bin` is not on PATH).
 - See `templates/dependency-cruiser.cjs` for a known-good layered-monorepo config.
 
 ## Verify a boundary rule actually fires
 
 Inject a temporary file with a violating import (a RELATIVE cross-package path like `import x from '../domains/...'`), run, confirm the rule errors, delete the file. Relative crossings are the case a layering rule must catch. Nuance: an *undeclared* bare `@scope/*` import from another package fails as `couldNotResolve` under pnpm's strict workspace isolation — a different (also useful) signal, not a layering hit.
+
+## Boundary rules: peer-folder isolation (`$1` group matching)
+
+Forbid cross-imports between sibling folders while still allowing within-folder imports (e.g. a `features/*` must NOT import another `features/*`): capture a path segment in `from.path`, then forbid it in `to.pathNot` via a backreference.
+
+```js
+{
+  name: 'no-inter-feature-imports',
+  from: { path: '^apps/web/src/features/([^/]+)/' },
+  to: { path: '^apps/web/src/features/([^/]+)/', pathNot: '^apps/web/src/features/$1/' },
+},
+```
+
+- `$1`…`$N` reference the capture groups of `from.path` (`$0` = the whole match); a `([^/]+)` in `to.path` is a bare matcher, not referenced.
+- Rules match RESOLVED paths, so `@/features/X` aliases and relative `../features/X` are caught by the same `to.path` regex.
+- When a newly-added boundary rule flags EXISTING violations, resolve them by moving the re-used code to a neutral home (`shared/components/`, or the `@utils/*` package) and repointing the importers — do NOT carve per-import exceptions, which defeat the boundary.
 
 ## knip
 
@@ -55,3 +72,7 @@ Inject a temporary file with a violating import (a RELATIVE cross-package path l
 ## Pitfall: orphan ≠ dead code under a build alias
 
 `no-orphans` flags files reachable ONLY through a Vite/tsconfig alias (e.g. a stub aliased to satisfy a dependency's internal `import("@scope/pkg")`). That is the tool correctly saying "reachable only via build alias", not dead code — grep the aliased dependency's own source for the dynamic import before deleting the stub.
+
+## Pitfall: knip "unused export" ≠ dead code (barrel over-exposure)
+
+A barrel re-export that nothing imports does NOT mean the underlying module is dead — it may be reached transitively. Example: `fluids/index.ts` re-exports the whole Navier-Stokes simulation, but consumers only `import { WebGL }`, and `WebGL.ts` internally reaches `Output → Simulation → Advection…`. The fix is to trim the barrel to its actually-consumed exports (`WebGL`/`Mouse`), not delete the simulation. Before deleting any "unused export/type", grep the module's own files for internal imports — an `export` used only in-file is fixed by dropping the `export` keyword, not deleting the symbol. A duplicated generated file (e.g. a stale `routeTree.gen.ts` sitting next to the active `generated/routeTree.gen.ts`) is an old generation — diff its route list against the active target and confirm zero references before deleting.
