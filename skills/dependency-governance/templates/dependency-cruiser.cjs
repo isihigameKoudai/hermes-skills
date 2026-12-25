@@ -46,6 +46,13 @@ module.exports = {
       from: {},
       to: { couldNotResolve: true },
     },
+    {
+      // copyleft guard — substring 'GPL' matches GPL/LGPL/AGPL
+      name: 'not-to-copyleft',
+      severity: 'error',
+      from: {},
+      to: { license: 'GPL' },
+    },
   ],
 
   options: {

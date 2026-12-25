@@ -37,6 +37,7 @@ Decide up front: direction/boundary → cruiser; dead code / unused deps → kni
 - `options.externalModuleResolutionStrategy: 'node_modules'` makes `@scope/*` workspace imports resolve to `packages/*` realpaths — the layering `to.path` regexes depend on this.
 - `options.enhancedResolveOptions.conditionNames: ['import','require','node','default']` — without it, ESM-only deps (vite, etc.) false-positive on `not-to-unresolvable`.
 - `options.tsConfig.fileName` points at the root tsconfig that carries the `@/*` alias.
+- Optional license gate: `to.license` / `to.licenseNot` (regex) match the dependency's SPDX license — `{ to: { license: 'GPL' } }` substring-matches GPL/LGPL/AGPL. Not enabled by any default config; add explicitly. Detection reads only a STRING `license` field from the dep's package.json — object-form `{ "type": "MIT" }` is silently missed. Prove the matcher fires by pointing a throwaway `--config` at `'MIT'` and confirming many hits (`pnpm exec depcruise`, not the bare bin — `.bin` is not on PATH).
 - See `templates/dependency-cruiser.cjs` for a known-good layered-monorepo config.
 
 ## Verify a boundary rule actually fires
