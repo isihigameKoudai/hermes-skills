@@ -59,7 +59,38 @@ Forbid cross-imports between sibling folders while still allowing within-folder 
 
 - `$1`…`$N` reference the capture groups of `from.path` (`$0` = the whole match); a `([^/]+)` in `to.path` is a bare matcher, not referenced.
 - Rules match RESOLVED paths, so `@/features/X` aliases and relative `../features/X` are caught by the same `to.path` regex.
-- When a newly-added boundary rule flags EXISTING violations, fix them by relocating the re-used code to a neutral home and repointing the importers — never carve per-import exceptions (they defeat the boundary). Neutral homes by kind: `shared/ui/` for reusable UI (use `ui`, NOT `components` — this user dislikes the `components` name for shared UI), `shared/layouts/` for app-shell layout/navigation (root layout, header, menu, wired via the router `__root`), `@utils/*` for library code. A component used by only ONE feature belongs under that feature's dir instead.
+- When a newly-added boundary rule flags EXISTING violations, fix them by relocating the re-used code to a neutral home and repointing the importers — never carve per-import exceptions (they defeat the boundary). Neutral homes by kind: `shared/ui/` for reusable UI (use `ui`, NOT `components` — this user dislikes the `components` dir name everywhere, including feature-internal `features/*/components/` folders, which get renamed to `ui/` too), `shared/layouts/` for app-shell layout/navigation (root layout, header, menu, wired via the router `__root`), `@utils/*` for library code. A component used by only ONE feature belongs under that feature's dir instead.
+
+## Vertical layering within a folder (LAYER_LEVELS generator)
+
+When each `features/*` (and `shared/`) carries an ordered set of sub-dirs with a "lower may not import higher" rule, express the order as ONE array and generate the forbidden rules — hardcoding every upward edge is verbose and drifts out of sync. Same array = same level (those may import each other).
+
+```js
+const LAYER_LEVELS = [
+  ['constants'],          // bottom
+  ['api', 'modules'],     // siblings — may cross-import
+  ['ui'],
+  ['layouts'],
+  ['pages'],              // top
+];
+function buildLayerRules(scopeLabel, fromPath, toRef) {
+  const rules = [];
+  for (let i = 0; i < LAYER_LEVELS.length - 1; i++) {
+    rules.push({
+      name: `no-upward-import-${scopeLabel}-${LAYER_LEVELS[i].join('-')}`,
+      severity: 'error',
+      from: { path: `${fromPath}(?:${LAYER_LEVELS[i].join('|')})/` },
+      to: { path: `${toRef}(?:${LAYER_LEVELS.slice(i + 1).flat().join('|')})/` },
+    });
+  }
+  return rules;
+}
+```
+
+- Use a NON-capturing `(?:…)` for the layer group so the scope capture stays `$1`.
+- Call once per scope and spread into `forbidden`: features uses `fromPath '^…/features/([^/]+)/'` + `toRef '^…/features/$1/'` (keeps the rule within one feature), shared uses `'^…/shared/'` for both. The `$1` keeps layer rules intra-scope and non-overlapping with the peer-folder rule.
+- "Higher imports everything below, reverse forbidden" falls out automatically — each rule blocks one layer from reaching any layer ABOVE it.
+- User's DI convention: a provider `service` layer must not reach up into the store it serves (`service → store` forbidden even though store sits below it), but TYPE-ONLY `import type` (e.g. in `type.ts`) is exempt — only runtime imports count. dependency-cruiser tracks type-only edges separately (`preCompilationOnly` / `dependencyTypes`), so scope such a rule to runtime edges.
 
 ## knip
 
