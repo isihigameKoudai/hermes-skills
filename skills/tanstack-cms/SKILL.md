@@ -31,7 +31,7 @@ The admin UI (and its "schema → auto-generated UI" win) is Start+React-locked.
 
 ## Deployment facts
 
-- **Node 22.13+.** `vite build` → `.output/`, run `node .output/server/index.mjs`. Docker is the reference runtime (`node:22-slim`). Production with **no `auth` config disables all admin/write access** — auth is mandatory.
+- **Node 22.13+.** `vite build` → `.output/`, run `node .output/server/index.mjs`. Docker is the reference runtime (`node:22-slim`). Production with **no `auth` config disables all admin/write access** — auth is mandatory. `auth.getUser({ request })` returns `{ id, name, role } | null` (roles `viewer`/`author`/`editor`/`admin` + custom); `null` = unauthenticated. API-key requests resolve their own role (getUser returns `null` for them).
 - **Storage**: dev default is embedded **PGlite** (in-process, no server). Production uses `createPostgresStorage()` — **self-hosted Postgres or Neon**. Cloudflare D1 is SQLite and **does NOT work** (store is Postgres-only).
 - **Migrations need a direct (or session-pooling) connection** — the `pg_trgm`/advisory-lock migration step can't run on a transaction-pooled connection. Pass `migrationConnectionString` → `DIRECT_DATABASE_URL`; app traffic may use pooling PgBouncer.
 - **Media**: `createS3Media({ bucket, endpoint, publicUrl })`; R2 endpoint is `https://<account-id>.r2.cloudflarestorage.com`, region `auto`. `publicUrl` makes `/api/media/<id>` redirect to a CDN.
@@ -55,3 +55,7 @@ Workers is an official TanStack **Start** target, but the **CMS's reference depl
 
 - New/pre-`1.0`-feel API: `CmsRouteKey` etc. are public and can break. Pin versions; wrap through a thin shared schema layer to localize churn.
 - Migration skills ship for Payload / WordPress / Astro Starlight / EmDash — **no microCMS migration skill**; you write the content-mapping yourself.
+
+## Verified schema & auth API
+
+Concrete `defineCollection`/`defineBlock`/`auth.getUser` shapes and the Cloudflare Access wiring pattern are in `references/schema-auth-api.md`. Scaffold from upstream `starters/` (headless-api) or `examples/blog`, not from zero.
