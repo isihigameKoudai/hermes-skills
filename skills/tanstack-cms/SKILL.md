@@ -45,10 +45,11 @@ The admin UI (and its "schema → auto-generated UI" win) is Start+React-locked.
 
 - Mount only what you need: `createRoutes(definition, { public: false })` = admin + API, no public pages; `{ admin: false }` = edit from elsewhere; or mount API alone via `createCmsApiHandler()` from `@tanstack/cms-api/http` in a non-Start server.
 - Public site consumes `/api/cms/v1` through the typed client (`mode: 'live'` → published-only), or TanStack DB collections (`createCmsCollectionOptions`) if the consumer also uses TanStack DB.
+- For a **static-first** public site, Astro 7 + Cloudflare Workers is the lean default (Astro's Cloudflare adapter dropped Pages → deploy to Workers/Static Assets). "Regenerate only what changed" is Astro route caching + cache-tag invalidation driven by a CMS webhook, not a rebuild or a config toggle. See `references/cloudflare-delivery.md` for the pattern and free-tier thresholds.
 
 ## Cloudflare feasibility (summary)
 
-Workers is an official TanStack **Start** target, but the **CMS's reference deployment is Node**. All-Cloudflare is possible with caveats: Postgres must be **Neon (via Hyperdrive)** since there's no CF-native Postgres; **R2** for media (egress-free); **sharp won't run in Workers** (skip it or use Cloudflare Images); SSE and rate-limits degrade on serverless. Safest is Node server + Neon + R2/CDN.
+Workers is an official TanStack **Start** target, but the **CMS's reference deployment is Node**. All-Cloudflare is possible with caveats: Postgres must be **Neon (via Hyperdrive)** since there's no CF-native Postgres; **R2** for media (egress-free); **sharp won't run in Workers** (skip it or use Cloudflare Images); SSE and rate-limits degrade on serverless. Safest is Node server + Neon + R2/CDN. Cloudflare free-tier thresholds (when $0 ends) are in `references/cloudflare-delivery.md`.
 
 ## Adoption cautions
 
