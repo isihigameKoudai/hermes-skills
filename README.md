@@ -33,6 +33,8 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 | `porting-skill-packs` | 外部スキル／エージェントパックの Hermes への移植 |
 | `react-vite-toolchain` | Use when enabling React Compiler or bumping Vite/React deps. |
 | `service-business-launch` | サービスビジネスの立ち上げ（検証ファースト） |
+| `system-design` | Use when designing a system or infra before implementation. |
+| `tanstack-cms` | Use when deploying or designing with TanStack CMS. |
 | `technical-writeup-from-logs` | 生ログ／トランスクリプトから事実確認済みの技術記事を書く |
 | `tla-model-checking` | Use when verifying TS/React state logic with TLA tools. |
 | `vite-bundle-optimization` | Use when shrinking a Vite/React bundle via code splitting. |
@@ -106,6 +108,8 @@ skills/
 │   └── scripts/
 ├── react-vite-toolchain/
 ├── service-business-launch/
+├── system-design/
+├── tanstack-cms/
 ├── technical-writeup-from-logs/
 │   ├── references/
 │   └── templates/
