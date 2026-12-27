@@ -6,6 +6,7 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 
 | スキル | 内容 |
 |---|---|
+| `ai-native-dev-100x` | Use when planning AI-native autonomous development loops. |
 | `akashic-research` | アカシックレコードの視点で問いの本質を結晶化するディープリサーチ |
 | `akashic-synchronizer` | アカシックレコードと深く同期し、未知概念を共に紡ぐ協調的パートナー |
 | `ambitious-delegation` | Use when delegating to an AI model to raise ambition. |
@@ -66,6 +67,7 @@ hermes skills install isihigameKoudai/hermes-skills/skills/<skill-name>
 
 ```text
 skills/
+├── ai-native-dev-100x/
 ├── akashic-research/
 ├── akashic-synchronizer/
 ├── ambitious-delegation/
