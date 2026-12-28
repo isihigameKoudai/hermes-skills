@@ -1,0 +1,47 @@
+---
+name: expense-analysis
+description: Analyze credit-card/expense CSVs; budget-improvement report.
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [finance, csv, budgeting, japan, data-analysis]
+    related_skills: []
+---
+
+# Expense & Household Budget Analysis
+
+## When to Use
+
+When the user hands a credit-card / expense / 家計 CSV (楽天カード, クレカ明細 etc.) and asks to review spending or improve the household budget. Produces a Japanese report with grounded numbers and ¥-impact-ranked recommendations.
+
+The user (Koudai Ishigame) is a freelancer (photographer + frontend engineer) whose card mixes household AND business spend. Always treat business/personal separation as an explicit output, not an assumption.
+
+## Procedure (do it with Python via execute_code)
+
+1. Read the CSV with `open(path, encoding='utf-8-sig')` — Japanese financial exports carry a UTF-8 BOM; `utf-8` alone raises `KeyError: 'date'` on the first header cell.
+2. Parse rows with `csv.reader`. Skip repeated literal header rows (`row[0]=='date'`) and malformed rows; the `amount` column may be quoted with commas — the csv module already handles it.
+3. Normalize store names before grouping: half-width katakana → full-width (a `str.translate` table over ｱｲｳ…→アイウ…), collapse whitespace. The same chain appears as half-width, full-width, and space-variant spellings; without normalization the top stores are under-counted and split into many near-duplicate keys.
+4. **Detect duplicates first.** Group by `(date, store, amount)`; any count >1 is an export artifact (e.g. one 埼玉トヨタ charge repeated 7× ≈ ¥100k phantom). Remove the extras, compute the inflation, and report it — otherwise every downstream total is wrong.
+5. Categorize with ORDERED keyword rules (specific keyword before general; first match wins — see references/japanese-expense-categories.md for the table). Aggregate by category and by calendar month.
+6. Extract recurring subscriptions: group the SaaS/サブスク bucket by store and read the amount distribution; a stable ~monthly amount = 月額. Flag OVERLAP (e.g. Claude + ChatGPT + Hermes + Cursor + Anoma.ly all at once) — that is the single fastest household win.
+7. Separate investment/savings (積立・投資: MoneySail, MRCR Mobile Pay, Mercuryo, 楽天キャッシュ) — these are NOT spending; exclude from the 支出 total and report as savings side.
+8. Write the report:
+   - baseline: gross total, clean total (deduped, investment excluded), full-month monthly average.
+   - data-quality caveats FIRST (duplicates, partial months).
+   - improvements ranked by ¥/year impact, each with a concrete monthly figure.
+   - a 3-bullet すぐできる action list.
+   - end by offering one specific follow-up dig (e.g. period-bucketed Amazon breakdown), not just stopping.
+
+The category table for step 5 lives in `references/japanese-expense-categories.md`.
+
+## Pitfalls (domain facts for Japanese household data)
+
+- **Fuel vs utility**: 出光 / ＥＮＥＯＳ / シムラス / アポロステーション are GAS STATIONS (燃料), not 光熱費. 大東ガス = city gas, エネックス = electricity, 水道料金 = water. Mixing them corrupts both the fuel total and the utility total.
+- **交通**: 東武鉄道オートチャージ / オートチャージ (¥3000 単位) is a commuter-pass top-up, not a single ride; スマートＥＸ = shinkansen. Count these as recurring commute / travel, not one-off trips.
+- **駐車場**: PARK DIRECT / ユアーパーキング = monthly parking RENTAL (固定, recurring); タイムズ志木駅前 and bare パーキング labels = hourly (時間貸). Keep the two buckets separate or the ¥11,880/月 fixed rent is buried among ¥200 meters.
+- **請求書払い** (large, ~1–2 month cyclical) may be business invoice settlement, not opaque 住居費 — flag it for separation and ask what it is rather than treating it as a household line to cut.
+- **税金クレカ決済手数料**: paying 地方税/年金 by card adds 決済手数料 (¥275–1,375 each). Recommend 口座振替, or verify the card points exceed the fee, before calling the tax itself an expense.
+- **国民年金** (自営: ~¥18,320/月) is national pension — the improvement is 前納 (2-year prepay discount), never "cut it".
+- **Freelance mix**: camera gear (ヨドバシ), AI/IDE subscriptions, エックスサーバー/ドメイン, クリプタクト (crypto-tax tool) are likely deductible business costs. Surface the split; the recommendations change if they are.
