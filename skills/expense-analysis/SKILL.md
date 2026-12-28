@@ -26,7 +26,7 @@ The user (Koudai Ishigame) is a freelancer (photographer + frontend engineer) wh
 4. **Detect duplicates first.** Group by `(date, store, amount)`; any count >1 is an export artifact (e.g. one 埼玉トヨタ charge repeated 7× ≈ ¥100k phantom). Remove the extras, compute the inflation, and report it — otherwise every downstream total is wrong.
 5. Categorize with ORDERED keyword rules (specific keyword before general; first match wins — see references/japanese-expense-categories.md for the table). Aggregate by category and by calendar month.
 6. Extract recurring subscriptions: group the SaaS/サブスク bucket by store and read the amount distribution; a stable ~monthly amount = 月額. Flag OVERLAP (e.g. Claude + ChatGPT + Hermes + Cursor + Anoma.ly all at once) — that is the single fastest household win.
-7. Separate investment/savings (積立・投資: MoneySail, MRCR Mobile Pay, Mercuryo, 楽天キャッシュ) — these are NOT spending; exclude from the 支出 total and report as savings side.
+7. Separate investment/savings (積立・投資: MoneySail, MRCR Mobile Pay, Mercuryo) — these are NOT spending; exclude from the 支出 total and report as savings side. **楽天キャッシュチャージ is NOT investment — it is 税金 (tax paid via Rakuten Cash); add it to the tax total, never the savings side.**
 8. Write the report:
    - baseline: gross total, clean total (deduped, investment excluded), full-month monthly average.
    - data-quality caveats FIRST (duplicates, partial months).
@@ -40,8 +40,17 @@ The category table for step 5 lives in `references/japanese-expense-categories.m
 
 - **Fuel vs utility**: 出光 / ＥＮＥＯＳ / シムラス / アポロステーション are GAS STATIONS (燃料), not 光熱費. 大東ガス = city gas, エネックス = electricity, 水道料金 = water. Mixing them corrupts both the fuel total and the utility total.
 - **交通**: 東武鉄道オートチャージ / オートチャージ (¥3000 単位) is a commuter-pass top-up, not a single ride; スマートＥＸ = shinkansen. Count these as recurring commute / travel, not one-off trips.
-- **駐車場**: PARK DIRECT / ユアーパーキング = monthly parking RENTAL (固定, recurring); タイムズ志木駅前 and bare パーキング labels = hourly (時間貸). Keep the two buckets separate or the ¥11,880/月 fixed rent is buried among ¥200 meters.
-- **請求書払い** (large, ~1–2 month cyclical) may be business invoice settlement, not opaque 住居費 — flag it for separation and ask what it is rather than treating it as a household line to cut.
+- **駐車場**: PARK DIRECT / ユアーパーキング = monthly parking RENTAL (固定, recurring); タイムズ志木駅前 and bare パーキング labels = hourly (時間貸). Keep the two buckets separate or the ¥11,880/月 fixed rent is buried among ¥200 meters. ¥11,880/月 for a 月極 in 志木市周辺 is market rate — do NOT flag it as a cut target.
+- **請求書払い** (large, ~1–2 month cyclical, e.g. ¥116,000 / ¥75,800) is TAX (地方税 paid by card) for this user — classify under 税金, never 住居費. Do not propose it as a housing line to cut.
 - **税金クレカ決済手数料**: paying 地方税/年金 by card adds 決済手数料 (¥275–1,375 each). Recommend 口座振替, or verify the card points exceed the fee, before calling the tax itself an expense.
 - **国民年金** (自営: ~¥18,320/月) is national pension — the improvement is 前納 (2-year prepay discount), never "cut it".
 - **Freelance mix**: camera gear (ヨドバシ), AI/IDE subscriptions, エックスサーバー/ドメイン, クリプタクト (crypto-tax tool) are likely deductible business costs. Surface the split; the recommendations change if they are.
+
+## Amazon follow-up (棚卸し)
+
+No Amazon MCP or consumer order API exists, and there is no Amazon connector. The user's Amazon notification emails go to **Yahoo** (not their connected Gmail), so Gmail search will not recover order detail. To itemize Amazon card spend, ask the user to export the Amazon **注文履歴レポート** CSV (アカウントサービス → 注文履歴レポート → レポートの種類「商品」 gives item-level rows), then reconcile date+amount against the card CSV.
+
+## User-specific facts
+
+- 請求書払い and 楽天キャッシュチャージ are both 税金. Once reclassified, taxes become the largest category (≈¥1.33M/yr) — do not present them as discretionary spend to cut; only 前納 (pension) and 口座振替 (決済手数料) apply.
+- The user's AI-tool consolidation target is **Google AI Plus + Nous Portal** (+ opencode go if needed). When flagging subscription overlap, recommend keeping these and cancelling the others (Claude/Anthropic, ChatGPT, Cursor, Anoma.ly) rather than a blind 'cut to 2'.
