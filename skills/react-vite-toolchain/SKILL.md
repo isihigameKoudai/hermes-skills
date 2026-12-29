@@ -63,9 +63,23 @@ community plugin.
    `react(purity)`. Zero findings on the real tree is a valid result, not proof
    the rules are wired.
    - The authoritative "was it compiled" signal is React DevTools' `Memo ✨`
-   badge (present = compiled). Lint detection has gaps — a bare
-   `props.items.sort()` may trip `typescript/require-array-sort-compare` but not
-   `react/immutability` — so a clean lint is necessary, not sufficient.
+   badge (present = compiled). Lint detection is necessary, not sufficient.
+   - `react/immutability` does NOT catch destructive ARRAY METHODS on props —
+   `arr.sort()`, `arr.reverse()`, `arr.push()` mutate a prop reference in place
+   and slip through ungrepped (only direct assignment mutation is caught). The
+   only oxlint rule that closes this is
+   `typescript/prefer-readonly-parameter-types` (forces `ReadonlyArray` so the
+   method becomes a tsc error), but it is very noisy — hundreds of violations on
+   a real codebase — so do not enable it wholesale. Defend with `ReadonlyArray`
+   / `readonly` on collection props, or non-destructive
+   `toSorted()`/`toReversed()`/`toSpliced()`.
+   - Remaining Rules-of-React rules (all `react/` namespace, safe to set `error`
+   when the tree is already clean): `hooks` (broader Rules of Hooks — distinct
+   from `rules-of-hooks`), `set-state-in-render`, `set-state-in-effect`,
+   `no-deriving-state-in-effects`, `rule-suppression` (validates `"use no memo"`
+   opt-outs), plus optional `exhaustive-effect-dependencies`, `syntax`,
+   `unsupported-syntax`. To find which are clean before enabling, lint the tree
+   with `--deny <rule>` for each and count violations.
 
    ## Check peer ranges BEFORE pinning a peer/optional dep
 
@@ -146,3 +160,11 @@ otherwise.
   pre-JSX rewrite plugin on top.
 - **`react({ compiler: true })` defaults to `infer` mode.** If output looks
   flaky, drop to `annotation` before assuming the compiler is broken.
+- **A library factory that returns a hook-like function (e.g. zustand
+  `create()`) must be named `use*`.** The compiler treats a non-`use*` call as a
+  plain function and memoizes it behind `react.memo_cache_sentinel`, so the
+  hidden hook is skipped on later renders → Hooks-order mismatch and a
+  commit-phase crash (`undefined.destroy`). This is NOT lintable —
+  `rules-of-hooks` and `react/hooks` both miss it because the hook call lives
+  inside the library — so it is a naming convention, not something a rule can
+  flag. Any function that is, or wraps, a hook must start with `use`.
