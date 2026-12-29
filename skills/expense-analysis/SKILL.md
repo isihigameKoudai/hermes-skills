@@ -48,7 +48,10 @@ The category table for step 5 lives in `references/japanese-expense-categories.m
 
 ## Amazon follow-up (棚卸し)
 
-No Amazon MCP or consumer order API exists, and there is no Amazon connector. The user's Amazon notification emails go to **Yahoo** (not their connected Gmail), so Gmail search will not recover order detail. To itemize Amazon card spend, ask the user to export the Amazon **注文履歴レポート** CSV (アカウントサービス → 注文履歴レポート → レポートの種類「商品」 gives item-level rows), then reconcile date+amount against the card CSV.
+No Amazon MCP or consumer order API exists, and there is no Amazon connector. The user's Amazon notification emails go to **Yahoo** (not their connected Gmail), so Gmail search will not recover order detail. The personal-account **注文履歴レポート CSV export was removed in March 2023** (only Amazon Business keeps it) — do NOT tell the user to look for that menu; it is gone for personal accounts. To itemize Amazon card spend:
+- **データのリクエスト（個人情報の開示・データの請求）** under アカウントサービス is the official full archive, but delivery takes days→weeks.
+- **Browser scraping** of 注文履歴 (`amazon.co.jp/gp/your-account/order-history?orderFilter=year-YYYY`) gives item-level rows immediately — needs the local real-profile browser (see hermes-agent: pin `browser.real_profile_browser` and grant macOS Full Disk Access).
+- The user has **no Subscribe & Save 定期購入**; their recurring "periodic" purchases (e.g. 玄米定期便) run through BASE, not Amazon, so 定期購入確認 is a dead end.
 
 ## User-specific facts
 
