@@ -66,20 +66,31 @@ community plugin.
    badge (present = compiled). Lint detection is necessary, not sufficient.
    - `react/immutability` does NOT catch destructive ARRAY METHODS on props —
    `arr.sort()`, `arr.reverse()`, `arr.push()` mutate a prop reference in place
-   and slip through ungrepped (only direct assignment mutation is caught). The
-   only oxlint rule that closes this is
-   `typescript/prefer-readonly-parameter-types` (forces `ReadonlyArray` so the
-   method becomes a tsc error), but it is very noisy — hundreds of violations on
-   a real codebase — so do not enable it wholesale. Defend with `ReadonlyArray`
-   / `readonly` on collection props, or non-destructive
-   `toSorted()`/`toReversed()`/`toSpliced()`.
+   and slip through ungrepped (only direct assignment mutation is caught).
+   Enforce the dangerous class — `.sort()`/`.reverse()`, which RETURN the array
+   and so *look* immutable — with dedicated rules: `unicorn/no-array-sort`
+   (→ `toSorted()`) and `unicorn/no-array-reverse` (→ `toReversed()`), at
+   `error`. They need `target: ESNext` (ES2023 methods) and flag the
+   `[...arr].sort()` "safe" form too, so expect a handful of pre-existing hits
+   to   fix on enable. `.push()`/`.pop()`/`.splice()` do not return the original
+   array reference (length / element / removed-items), so they cannot be
+   mistaken for a pure "copy and transform" — no rule exists for them and none
+   is needed. The noisy fallback is
+   `typescript/prefer-readonly-parameter-types` (forces `ReadonlyArray`; hundreds
+   of violations on a real tree) — avoid unless the user opts into a gradual
+   `warn` rollout. Expect these rules to surface REAL bugs in "pure" utils
+   (`median(arr)` / `sortByKey(arr)` silently re-order the caller's array) —
+   fixing them to `toSorted()` is a behavior change, so flag it explicitly.
    - Remaining Rules-of-React rules (all `react/` namespace, safe to set `error`
    when the tree is already clean): `hooks` (broader Rules of Hooks — distinct
    from `rules-of-hooks`), `set-state-in-render`, `set-state-in-effect`,
    `no-deriving-state-in-effects`, `rule-suppression` (validates `"use no memo"`
    opt-outs), plus optional `exhaustive-effect-dependencies`, `syntax`,
-   `unsupported-syntax`. To find which are clean before enabling, lint the tree
-   with `--deny <rule>` for each and count violations.
+   `unsupported-syntax`.   To find which are clean before enabling, lint the tree
+   with `--deny <rule>` for each and count violations. Discover the full rule
+   inventory with `npx oxlint --rules` (add `--react-plugin` to list the `react`
+   rules; the listing prints `react foo` with a space while the config key is
+   `react/foo`).
 
    ## Check peer ranges BEFORE pinning a peer/optional dep
 
