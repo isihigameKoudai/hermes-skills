@@ -50,7 +50,7 @@ The category table for step 5 lives in `references/japanese-expense-categories.m
 
 No Amazon MCP or consumer order API exists, and there is no Amazon connector. The user's Amazon notification emails go to **Yahoo** (not their connected Gmail), so Gmail search will not recover order detail. The personal-account **注文履歴レポート CSV export was removed in March 2023** (only Amazon Business keeps it) — do NOT tell the user to look for that menu; it is gone for personal accounts. To itemize Amazon card spend:
 - **データのリクエスト（個人情報の開示・データの請求）** under アカウントサービス is the official full archive, but delivery takes days→weeks.
-- **Browser scraping** of 注文履歴 (`amazon.co.jp/gp/your-account/order-history?orderFilter=year-YYYY`) gives item-level rows immediately — needs the local real-profile browser (see hermes-agent: pin `browser.real_profile_browser` and grant macOS Full Disk Access).
+- **Browser scraping** of 注文履歴 gives item-level rows immediately. The full working procedure (headed Puppeteer + a one-time manual login, so the password never reaches the agent) is in `references/amazon-order-scrape.md`. Key trap: the year filter param is `timeFilter=year-YYYY` — `orderFilter=year-YYYY` is silently IGNORED and returns only the last ~3 months, so a two-year scrape silently yields the recent window twice instead of 2025/2026.
 - The user has **no Subscribe & Save 定期購入**; their recurring "periodic" purchases (e.g. 玄米定期便) run through BASE, not Amazon, so 定期購入確認 is a dead end.
 
 ## User-specific facts
