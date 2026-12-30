@@ -104,6 +104,49 @@ community plugin.
    rules; the listing prints `react foo` with a space while the config key is
    `react/foo`).
 
+## Adopt into an existing project (staged, low-risk)
+
+The compiler SILENTLY bails out on anything it can't prove safe (default
+`panicThreshold: 'none'`) — it will not crash the build, just skip memoizing the
+violating components. So "enable last, after every rule passes" is unnecessarily
+slow: the lint-first pass is for SIGNAL and bug-hunting, not safety. Recommended
+sequence:
+
+   1. Turn on the `react/` rules at `warn` (they are already ON by default in the
+      correctness category once the `react` plugin loads; listing them documents
+      intent). Verify they actually fire — drop a deliberate `Math.random()` /
+      `Date.now()` into a render body and expect `react(purity)`, or a `.sort()`
+      on a prop and expect `unicorn/no-array-sort`.
+   2. Enable the compiler NOW (`react({ compiler: true })`) rather than last —
+      violating components just bail out. Confirm it ran with
+      `grep useMemoCache dist/assets/*.js` and, authoritatively, the DevTools
+      `Memo ✨` badge.
+   3. Fix violations gradually in editor/CI. Expect them to surface REAL latent
+      bugs (destructive `.sort()` on a prop re-ordering the caller's array; a
+      hidden hook behind a non-`use*` name), not merely "can't optimise" — treat
+      each fix as a behaviour change and flag it.
+   4. Promote the rules to `error` to gate lint-staged/CI.
+   5. Resolve all, then confirm compiled coverage via the `Memo ✨` badge (lint
+      is necessary, not sufficient).
+
+## Library compatibility — mutable-object libraries do NOT "die"
+
+    - The compiler only transforms YOUR source, never node_modules — library code
+      runs as-is, so a library can't be "compiled to death".
+    - A mutable/imperative library interacting badly has two modes, neither a
+      crash: (a) the wrapping component BAILS OUT — safe, just unoptimised (the
+      three.js / R3F, mediapipe, tensorflow class); or (b) the library's pattern
+      looks pure to the compiler but isn't, so memoisation causes a subtle
+      behaviour change (R3F uniforms copying; zustand `create()` hidden hook). (b)
+      is the dangerous one to watch for.
+    - Check React's official incompatible-library list, plus the
+      `react/incompatible-library` lint rule (mechanically flags known-bad usage).
+    - Prioritise auditing imperative/mutable API surfaces: three.js / R3F, D3 /
+      GSAP / react-spring, mediapipe / tensorflow; and state libs whose returned
+      hook must be named `use*` (zustand). Rule of thumb: an API that hands you an
+      object to mutate will bail out — accept "not optimised there" instead of
+      fighting it.
+
    ## Check peer ranges BEFORE pinning a peer/optional dep
 
 `@vitejs/plugin-react` peer-depends on `oxc-transform-react` with a NARROW
