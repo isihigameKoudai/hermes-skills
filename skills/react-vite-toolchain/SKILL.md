@@ -173,8 +173,8 @@ otherwise.
   `css`-prop/pragma and constant/inline-element plugins rewrite JSX first and
   break it. oxc runs the compiler before its own JSX transform, so don't add a
   pre-JSX rewrite plugin on top.
-- **`react({ compiler: true })` defaults to `infer` mode.** If output looks
-  flaky, drop to `annotation` before assuming the compiler is broken.
+- **`react({ compiler: true })` defaults to `infer` mode.** If output looks flaky, drop to `annotation` before assuming the compiler is broken.
+- **`@react-three/fiber` ≥9.6 copies `<shaderMaterial uniforms>` into the material's own stable object.** Mutating the page-side `uniforms` object (or a `useMemo`'d `new ShaderMaterial`) no longer reaches the rendered shader — `u_time` stays 0 and time/animation freezes (surfaces after bumping `three`/`@react-three/fiber`). Fix: put a `ref` on `<shaderMaterial>` and mutate `ref.current.uniforms.time.value = elapsed` inside `useFrame`; for uniforms driven outside React (audio/mouse via `setInterval`/rAF), share the material's `uniforms` back to the parent through a `uniformsRef` prop instead of mutating the page-side object. Also: mutating a uniform via `ref.current.uniforms.x.value = …` does NOT trip `react/immutability` (refs are the sanctioned mutable escape hatch), whereas mutating a `useMemo`'d object does.
 - **`server.proxy` in `vite.config.ts` only exists under `vite dev`** — in
   production it is silently ignored, so a relative API path (`/binance`,
   `/gmo` proxied to an external origin in dev) hits the host's SPA fallback
