@@ -195,14 +195,20 @@ otherwise.
   `rules-of-hooks` and `react/hooks` both miss it because the hook call lives
   inside the library — so it is a naming convention, not something a rule can
   flag. Any function that is, or wraps, a hook must start with `use`.
-- **A three.js `ShaderMaterial` uniform must be MUTATED, never reassigned.**
-  `uniforms.time = { value: elapsed }` swaps in a new object every frame, but
-  `WebGLUniforms` caches the uniform object reference at first render, so the
-  shader keeps reading the original `{ value: 0 }` and time-based GLSL freezes
-  solid (renders, but `u_time` never advances). Mutate `uniforms.time.value =
-  elapsed` — same pattern as `.value.set(...)` on `resolution`. Note that
-  `react/immutability` flags even the CORRECT `uniforms.x.value = ...` (it
-  mutates an object passed to a hook), so suppress it with
-  `// eslint-disable-next-line react/immutability` plus a one-line reason —
-  three.js uniforms are designed to be mutated per frame, a legitimate
-  suppression, not a purity bug.
+- **Three.js uniform animation: mutate `.value` in place, AND via the material
+  ref — not the object you passed in.** Two traps compound when a shader that
+  should animate over time instead renders frozen. (1) Never REASSIGN the
+  uniform: `uniforms.time = { value: elapsed }` swaps in a new object every
+  frame, but `WebGLUniforms` caches the uniform object reference at first
+  render, so `u_time` stays 0 forever. (2) react-three-fiber v9.8+ COPIES the
+  `<shaderMaterial uniforms={obj}>` prop into the material's own stable object
+  (for React Compiler compatibility) — so mutating the object you passed in,
+  or a `useMemo(() => new ShaderMaterial({ uniforms }))` holding a copy, does
+  NOT reach the rendered shader. Hold a `ref` on `<shaderMaterial>` and mutate
+  `materialRef.current.uniforms.time.value = elapsed` inside `useFrame` (guard
+  `if (!materialRef.current) return`). The ref form also avoids the
+  `react/immutability` false positive: mutating `ref.current` is the sanctioned
+  escape hatch and is NOT flagged, whereas mutating the page-side `uniforms`
+  object (a value passed to a hook) IS flagged (`Modifying a value previously
+  passed as an argument to a hook`) — that flag points at the wrong approach,
+  so fix it with the ref rather than suppressing it.
