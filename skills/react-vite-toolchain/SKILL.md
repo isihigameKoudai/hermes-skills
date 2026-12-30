@@ -41,6 +41,14 @@ community plugin.
 
    ## Surface where the compiler bails out — oxlint, not eslint-plugin-react-hooks
 
+   - **Do NOT recommend `react-compiler-healthcheck`.** It is unmaintained and slated
+     for deletion (react/react #35772: "the only plan is to delete the code"), and
+     1.0.0 has a critical bug where `isActionableDiagnostic` switches on removed
+     `ErrorSeverity` members so every error is swallowed and it reports 100% on
+     EVERY codebase (react/react #37138). It is also Babel-only, so it cannot judge
+     the oxc/Rust compiler anyway. The oxlint `react/` rules (below) + DevTools
+     `Memo ✨` badge are the correct replacement.
+
    The compiler SILENTLY skips any component/hook it cannot memoize (default
    `panicThreshold: 'none'`) — the build gives no feedback. To see WHERE it opted
    out, run the compiler validation-pass lint rules. oxlint implements them
