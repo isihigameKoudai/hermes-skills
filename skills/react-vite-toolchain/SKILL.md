@@ -171,6 +171,18 @@ otherwise.
   pre-JSX rewrite plugin on top.
 - **`react({ compiler: true })` defaults to `infer` mode.** If output looks
   flaky, drop to `annotation` before assuming the compiler is broken.
+- **`server.proxy` in `vite.config.ts` only exists under `vite dev`** — in
+  production it is silently ignored, so a relative API path (`/binance`,
+  `/gmo` proxied to an external origin in dev) hits the host's SPA fallback
+  rewrite and returns `index.html`. `response.json()` then throws
+  `Unexpected token '<', "<!DOCTYPE"... is not valid JSON` — the HTML is the
+  app's own shell, NOT a CORS block (CORS would read 'blocked by CORS
+  policy'). Mirror the dev proxy in the host's reverse-proxy config. Vercel:
+  add `{ "source": "/api/:path*", "destination":
+  "https://api.example.com/:path*" }` BEFORE the `/(.*)` → `/` catch-all
+  (first-match wins). Caveat: the host's cloud IPs can be geo-blocked by the
+  target API (Binance returns 451 from some regions) — verify on the deployed
+  preview; if blocked, fall back to an explicit serverless-function proxy.
 - **A library factory that returns a hook-like function (e.g. zustand
   `create()`) must be named `use*`.** The compiler treats a non-`use*` call as a
   plain function and memoizes it behind `react.memo_cache_sentinel`, so the
