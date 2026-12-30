@@ -78,7 +78,11 @@ community plugin.
    is needed. The noisy fallback is
    `typescript/prefer-readonly-parameter-types` (forces `ReadonlyArray`; hundreds
    of violations on a real tree) — avoid unless the user opts into a gradual
-   `warn` rollout. Expect these rules to surface REAL bugs in "pure" utils
+   `warn` rollout. Do not propose hand-annotating props `Readonly`/`ReadonlyArray`
+   as the fix — `readonly` is shallow (`Readonly<{ items: Item[] }>` still
+   compiles `items.sort()`), and `@types/react` rejected `DeepReadonly` as too
+   breaking; React enforces immutability via the compiler + these rules, not
+   types. Expect these rules to surface REAL bugs in "pure" utils
    (`median(arr)` / `sortByKey(arr)` silently re-order the caller's array) —
    fixing them to `toSorted()` is a behavior change, so flag it explicitly.
    - Remaining Rules-of-React rules (all `react/` namespace, safe to set `error`
@@ -191,3 +195,14 @@ otherwise.
   `rules-of-hooks` and `react/hooks` both miss it because the hook call lives
   inside the library — so it is a naming convention, not something a rule can
   flag. Any function that is, or wraps, a hook must start with `use`.
+- **A three.js `ShaderMaterial` uniform must be MUTATED, never reassigned.**
+  `uniforms.time = { value: elapsed }` swaps in a new object every frame, but
+  `WebGLUniforms` caches the uniform object reference at first render, so the
+  shader keeps reading the original `{ value: 0 }` and time-based GLSL freezes
+  solid (renders, but `u_time` never advances). Mutate `uniforms.time.value =
+  elapsed` — same pattern as `.value.set(...)` on `resolution`. Note that
+  `react/immutability` flags even the CORRECT `uniforms.x.value = ...` (it
+  mutates an object passed to a hook), so suppress it with
+  `// eslint-disable-next-line react/immutability` plus a one-line reason —
+  three.js uniforms are designed to be mutated per frame, a legitimate
+  suppression, not a purity bug.
