@@ -6,6 +6,12 @@
 
 外部境界から入る値は `as T`（型アサーション）で信用しない。`unknown` として受け、`v.parse` / `v.safeParse` で検証してから内部の型付き世界へ渡す。これにより「AI が新規 API を追加しても検証漏れしにくい」土台になる。
 
+## 定義と実行の分離（どこに置くか）
+
+- **定義（スキーマそのもの）** は `features/<Feature>/domains/models/<name>/scheme.ts` に置く。最下層寄りに置けば上位の全レイヤ（api / stores / services / routes / テスト）から依存逆転なしに import できる。
+- **実行（`v.parse`）** は境界で行う。API なら api レイヤ、URL パラメータなら route の `beforeLoad`、localStorage 復元なら store。
+- 同じスキーマを複数の境界（api・URL・復元）で共有するからこそ低層に置く。テストで import するのは副次効果にすぎない。
+
 ## パターン1：外部 API レスポンス（固定長タプル）
 
 配列の中身が位置で意味を持つタプル応答（例: Binance klines の 12 要素配列）は `v.tuple([...])` で各要素を位置検証する。
@@ -27,13 +33,14 @@ export const klineSchema = v.tuple([
   v.string(), // 11: ignore
 ]);
 export const klineListSchema = v.array(klineSchema);
+
+// SSOT：手書きのタプル型を消して InferOutput に一本化する
+export type Trade = v.InferOutput<typeof klineSchema>;
 ```
 
-呼び出し側（API レイヤ）で `api.get<unknown>` → `v.parse(klineListSchema, response)` とし、検証失敗は `ValiError` を throw して不正値が store へ流れるのを防ぐ。
+## パターン2：URL パラメータ（正規化＋許可集合、1 回だけ parse する）
 
-## パターン2：URL パラメータ（正規化＋許可集合）
-
-大文字小文字を吸収して正規化しつつ許可集合に絞る場合は `v.pipe(v.string(), v.toUpperCase(), v.picklist(...))`。許容しない値は `notFound` 等で拒否する。
+大文字小文字を吸収して正規化しつつ許可集合に絞る場合は `v.pipe(v.string(), v.toUpperCase(), v.picklist(...))`。
 
 ```ts
 // domains/models/token/scheme.ts
@@ -45,11 +52,46 @@ export const tokenSymbolSchema = v.pipe(
 );
 ```
 
-ルートの `beforeLoad` で `v.safeParse` して `!result.success` なら拒否。正規化後の値は `v.parse` の戻り値として取り出し、別途 `as TokenSymbol` キャストを書かない。
+**`safeParse` も正規化する。** 戻り値は `{ success: false }` or `{ success: true, output }` で、`output` はパイプ適用済みの正規化済みの値。`parse` との差は「失敗時に throw するか `{ success: false }` を返すか」だけで、正規化の有無ではない。
 
-## 配置と SSOT
+よって `beforeLoad` で「検証＋正規化」を 1 回だけ行い、`.success` を見て拒否しつつ `result.output` を route context に載せ、コンポーネント側では再 parse しない：
 
-スキーマは `features/<Feature>/domains/models/<name>/scheme.ts` に置き、`InferOutput<typeof schema>` を**型の唯一の真実（SSOT）**とする。既存の手書き型定義がある場合はそこへ scheama からの導出へ置き換えるか、API レイヤでの検証用にスキーマを足す。既存パターンのあるリポジトリなら最も近い `scheme.ts` に倣う。
+```ts
+beforeLoad: ({ params: { token } }) => {
+  const result = v.safeParse(tokenSymbolSchema, token);
+  if (!result.success) throw notFound();
+  return { token: result.output }; // 正規化済みを context へ（二度手間を避ける）
+},
+// コンポーネント側: Route.useRouteContext().token をそのまま使う
+```
+
+`.success` だけ見て `output` を捨て、使い側で `v.parse` をもう一度呼ぶのは二度手間で、正規化済みの値を使い回せていない。
+
+## パターン3：共通 fetch ラッパーを schema 対応にする（最終形）
+
+特徴ごとの API レイヤで `v.parse` する最小変更で始め、その後ラッパー自体に schema を渡せるよう拡張すると、全境界が構造で強制される。TypeScript の**オーバーロード**で「スキーマ版」と「従来の `get<T>` 型アサーション版」を共存させる：
+
+```ts
+type AnySchema = v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>;
+// valibot スキーマは `~standard` キーを持つ。実行時判定に使う
+const isSchema = (x: unknown): x is AnySchema =>
+  typeof x === 'object' && x !== null && '~standard' in x;
+
+async function get<T = unknown>(url, options?): Promise<T>;
+async function get<S extends AnySchema>(schema: S, url, options?): Promise<v.InferOutput<S>>;
+async function get(arg0, arg1?, arg2?) {
+  if (isSchema(arg0)) {
+    return request(arg0, arg1, { ...arg2, method: 'GET' });
+  }
+  return request(arg0, { ...(arg1 as RequestInit | undefined), method: 'GET' });
+}
+```
+
+呼び出し側は `api.get(klineListSchema, url)` だけで型安全に `InferOutput` が返り、キャスト不要。既存の `api.get<GetKLinesResponse>(url)` 呼び出しはそのまま動く（後方互換）。
+
+## SSOT：InferOutput で手書き型を置き換え、`as` キャストを消す
+
+`v.tuple` の出力は **readonly タプル**。手書きの mutable タプル型とスキーマが共存すると型が合わず `v.parse(...) as CryptoList` のような強引なキャストを挟む羽目になる。キャストは SSOT が崩れている兆候。`export type Trade = v.InferOutput<typeof klineSchema>` に一本化し、手書きの型定義を消す。消費者は `readonly Trade[]` として受ける（`toCandlestickData(trades: readonly Trade[])`）。
 
 ## テストの書き方
 
@@ -58,15 +100,19 @@ export const tokenSymbolSchema = v.pipe(
 ```ts
 const result = v.safeParse(klineListSchema, /* value */);
 expect(result.success).toBe(true); // false のケースも同様に検証
+if (result.success) expect(result.output).toBe('BTC'); // 正規化の検証
 ```
 
-正常系・要素数不一致・型不一致・空配列（0 件ヒットは正常応答）をそれぞれ確認する。
+正常系・要素数不一致・型不一致・空配列（0 件ヒットは正常応答）をそれぞれ確認する。スキーマ対応レーサーのテストでは「検証成功」「不正値 throw」「output 変換」「既存 `get<T>` 後方互換」「HTTP エラー」を押さえる。
 
 ## Pitfalls
 
+- `safeParse` も正規化する。`.success` を見て `output` を捨て、別途 `v.parse` を呼ぶのは二度手間。1 回 parse して `result.output` を route context / 戻り値で運ぶ。
 - `v.picklist` に配列を渡すとき、スプレッド `[...SYMBOLS]` でなく `SYMBOLS` を直接渡す。スプレッドはタプルのリテラル型を可変長配列に広げ、推論した union が薄れる。
-- 相対 import の深さは `domains/models/<pkg>/scheme.ts` から `domains/constants` へは `../../constants`（2 段上）になる。ディレクトリ新設直後はこの深さを間違いやすい。
-- 共通 fetch ラッパー（`core/api`）が既に `json as T` している場合、ラッパーを直す前に「feature の API レイヤで parse する」最小変更を選ぶ。ラッパーに schema 引数を足すのは次の段階で、無理に一度にやらない。
+- 相対 import の深さは `domains/models/<pkg>/scheme.ts` から `domains/constants` へは `../../constants`（2 段上）。ディレクトリ新設直後はこの深さを間違いやすい。
+- `v.tuple` の出力は readonly。手書き mutable 型と共存させるとキャストが必要になるので、InferOutput に一本化する。
+- oxlint の `no-useless-fallback-in-spread` は `{ ...(x ?? {}) }` を警告する。`{ ...x }` で十分（`undefined` のスプレッドは no-op）。`?? {}` は書かない。
+- スキーマ／URL の実行時判定は「`~standard` キーの有無」で行う（第一引数が string/URL なら URL、`~standard` を持つオブジェクトならスキーマ）。valibot スキーマは常にこのキーを持つ。
 
 ## 境界宣言の埋め込み
 
