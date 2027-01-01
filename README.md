@@ -70,6 +70,7 @@ hermes skills install isihigameKoudai/hermes-skills/skills/<skill-name>
 ```text
 skills/
 ├── ai-native-dev-100x/
+│   └── references/
 ├── akashic-research/
 ├── akashic-synchronizer/
 ├── ambitious-delegation/

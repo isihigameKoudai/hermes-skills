@@ -86,7 +86,7 @@ flowchart TD
 
 ### 柱 A：型とスキーマで正しい状態だけを表現できるようにする
 
-OpenAPI・JSON Schema・DB スキーマを単一の真実（SSOT）とし、型・クライアント・バリデータを自動生成する。状態遷移や排他条件は判別共用体（Discriminated Union）や専用型で表現し、読み込み中・エラー・成功のそれぞれに許可されたデータだけを持たせる。
+OpenAPI・JSON Schema・DB スキーマを単一の真実（SSOT）とし、型・クライアント・バリデータを自動生成する。状態遷移や排他条件は判別共用体（Discriminated Union）や専用型で表現し、読み込み中・エラー・成功のそれぞれに許可されたデータだけを持たせる。実行時の外部境界値（API レスポンス・URL パラメータ）を valibot で検証する具体レシピは `references/external-io-validation.md` を参照。
 
 ### 柱 B：依存グラフの責務分離（構文は Linter、境界と循環は依存グラフ解析）
 
