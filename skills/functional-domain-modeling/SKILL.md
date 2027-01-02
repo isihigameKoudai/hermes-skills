@@ -47,9 +47,11 @@ functions, not in conditionals scattered through the code.
    SAME name and return type (`selectedCell = edit.kind === 'idle' ? null : edit.cell`),
    so UI consumers change not at all. Derive in `queries.ts`, keep the union in `state`.
 3. **Extract pure transitions** into a domain-object subfolder that OWNS its own types:
-   `domains/<feature>/{types.ts, transitions.ts, index.ts}`. Transition functions are
-   `(rows, current) => next` with no deps beyond the co-located types. The store imports
-   FROM the domain, never the reverse (see type-cycle pitfall).
+   `domains/<feature>/{types.ts, reducer.ts, index.ts}`. Bundle them as ONE exported
+   `reducer` object (`reducer.selectCell(...)`, `reducer.commitEdit(...)`), not a dozen
+   named exports — actions then import one symbol. Each method is `(rows, current) => next`
+   with no deps beyond the co-located types. The store imports FROM the domain, never the
+   reverse (see type-cycle pitfall).
 4. **Brand the smart constructor's output.** `serializeCell` returns `CsvSafeValue`; make
    the downstream consumer (`rowsToCsv(rows: CsvSafeValue[][])`) require the brand so the
    un-sanitized path is a type error.
@@ -83,6 +85,12 @@ functions, not in conditionals scattered through the code.
   both under `domains/<format>/{types,schema,serialize,index}.ts`, not as flat
   `csvSchema.ts` / `serializeCell.ts` siblings. Mirror the repo's existing
   `domains/models/<name>/{types,scheme,model}.ts` convention.
+- **Name the write side `reducer.ts`, not `model.ts`.** In a CQRS-style store (i-state
+  queries/actions), `model` is already a *read/view* concept: "validated entity + derived
+  getters" (`@utils/core/model/createModelFactory`, cf. GeminiEmbedding). Pure
+  state-transition functions are the *command/write* side — call them `reducer` (or
+  `transitions`). It is correct and expected to have a read model (queries) *and* a write
+  reducer; that asymmetry is the point of CQRS, not a duplication.
 - **Write tabs, not spaces.** The repo's pre-commit hook runs `oxfmt --write` and silently
   reformats staged files; mismatched indentation surfaces as a noisy reformat in the diff.
 
