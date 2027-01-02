@@ -101,6 +101,14 @@ functions, not in conditionals scattered through the code.
   `EditState` + `CellPosition`; store owns `CsvSpreadsheetState`. Dependency is always
   `store → domain`, never `domain → store`. Selectors operating on the full store state
   are store-layer code, not domain leakage.
+- **No barrel exports.** Don't add `domains/<feature>/index.ts` with `export * from './reducer'`.
+  Import direct file paths (`../../domains/spreadsheet/reducer`, `../../domains/csv/serialize`)
+  so the dependency graph is explicit and depcruise/knip see the real edges.
+- **Enforce the boundary mechanically** via `dependency-cruiser` (`.dependency-cruiser.cjs`):
+  add rules forbidding `domains/` from importing the same feature's `stores/services/hooks/ui/...`
+  (so only `store → domain` is legal) and from importing `@utils/modules` / `react`. Domains may
+  depend only on `@utils/core` (+ `valibot`) and sibling domain files. Verify a violation
+  actually fires (temp file → depcruise → confirm rule name) before shipping.
 - **Write tabs, not spaces.** The repo's pre-commit hook runs `oxfmt --write` and silently
   reformats staged files; mismatched indentation surfaces as a noisy reformat in the diff.
 
