@@ -21,6 +21,7 @@ Hermes Agent 用のカスタム skill tap。学習で育ったスキルを共有
 | `framework-migration` | Use when porting a website to a new framework or stack. |
 | `freelance-marketplace-selling` | フリーランスマーケットプレイスでの開発サービス販売 |
 | `frontend-framework-security` | Use when assessing frontend framework security tradeoffs. |
+| `functional-domain-modeling` | Use when making invalid TS store states unrepresentable. |
 | `google-workspace-oauth-setup` | Google Workspace OAuth のセットアップ手順 |
 | `hermes-contributing` | Hermes Agent への PR コントリビューション手順 |
 | `hermes-remote-backend` | VPS + リモートデスクトップ構成での Hermes 運用ノウハウ |
@@ -97,6 +98,8 @@ skills/
 │   ├── references/
 │   └── templates/
 ├── frontend-framework-security/
+├── functional-domain-modeling/
+│   └── references/
 ├── google-workspace-oauth-setup/
 ├── hermes-contributing/
 ├── hermes-remote-backend/
