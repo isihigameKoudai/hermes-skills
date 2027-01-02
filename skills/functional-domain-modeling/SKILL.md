@@ -46,8 +46,10 @@ functions, not in conditionals scattered through the code.
 2. **Preserve the public API.** Keep the old field names as *derived* queries with the
    SAME name and return type (`selectedCell = edit.kind === 'idle' ? null : edit.cell`),
    so UI consumers change not at all. Derive in `queries.ts`, keep the union in `state`.
-3. **Extract pure transitions** into `domains/<feature>.ts`: `selectCell`, `startEditing`,
-   `commitEdit`, row/col ops — each `(rows, current) => next`. No deps beyond types.
+3. **Extract pure transitions** into a domain-object subfolder that OWNS its own types:
+   `domains/<feature>/{types.ts, transitions.ts, index.ts}`. Transition functions are
+   `(rows, current) => next` with no deps beyond the co-located types. The store imports
+   FROM the domain, never the reverse (see type-cycle pitfall).
 4. **Brand the smart constructor's output.** `serializeCell` returns `CsvSafeValue`; make
    the downstream consumer (`rowsToCsv(rows: CsvSafeValue[][])`) require the brand so the
    un-sanitized path is a type error.
@@ -71,6 +73,16 @@ functions, not in conditionals scattered through the code.
   return on the discriminant, or a `expect(dispatch).not.toHaveBeenCalled()` test fails.
 - **`as` casts are legitimate ONLY inside the smart constructor** (the type is erased at
   runtime). Ban them elsewhere via lint so agents can't sneak past the brand.
+- **Types must live in the domain, not the store.** If `domains/<feature>.ts` imports
+  `EditState` etc. from `stores/<name>/type.ts`, you've created a store↔domain type cycle.
+  Move the state/entity types INTO `domains/<feature>/types.ts` and have the store import
+  them. Dependency is one-way: `stores → domains (leaf)`. The cycle is type-only (no
+  runtime loop) but still an architectural smell and confuses agents.
+- **Group by domain object, not by file purpose.** `schema.ts` (boundary-in: parse/validate)
+  and `serialize.ts` (boundary-out: sanitize/emit) for the same format are ONE domain — put
+  both under `domains/<format>/{types,schema,serialize,index}.ts`, not as flat
+  `csvSchema.ts` / `serializeCell.ts` siblings. Mirror the repo's existing
+  `domains/models/<name>/{types,scheme,model}.ts` convention.
 - **Write tabs, not spaces.** The repo's pre-commit hook runs `oxfmt --write` and silently
   reformats staged files; mismatched indentation surfaces as a noisy reformat in the diff.
 
