@@ -45,10 +45,11 @@ functions, not in conditionals scattered through the code.
    `type EditState = { kind: 'idle' } | { kind: 'selected'; cell: P } | { kind: 'editing'; cell: P; draft: string }`.
 2. **Preserve the public API.** Keep the old field names as *derived* selectors with the
    SAME name and return type (`selectedCell = edit.kind === 'idle' ? null : edit.cell`),
-   so UI consumers change not at all. Put the projections in `domains/<feature>/selectors.ts`
-   (the read side), and leave the store's `queries.ts` as a thin `{ ...selectors }` adapter.
-   Read (selectors) and write (reducer) are BOTH pure domain logic and live together in the
-   domain; the store holds only actions (side effects) / state (initial) / wiring.
+   so UI consumers change not at all. The selectors live in `stores/<name>/queries.ts`
+   (store layer), NOT in domain — they operate on the full store state (`CsvSpreadsheetState`),
+   which includes non-domain fields (`rows`, `fileName`). Domain-only read helpers
+   (`selectedCell(edit: EditState)`) can optionally live in domain, but the store-level
+   projections stay in the store.
 3. **Extract pure transitions** into a domain-object subfolder that OWNS its own types:
    `domains/<feature>/{types.ts, reducer.ts, selectors.ts, index.ts}`. Bundle them as ONE
    exported `reducer` object (`reducer.selectCell(...)`, `reducer.commitEdit(...)`), not a
@@ -94,6 +95,12 @@ functions, not in conditionals scattered through the code.
   state-transition functions are the *command/write* side — call them `reducer` (or
   `transitions`). It is correct and expected to have a read model (queries) *and* a write
   reducer; that asymmetry is the point of CQRS, not a duplication.
+- **`CsvSpreadsheetState` (store shape) does NOT belong in the domain.** It wraps
+  domain types (`EditState`) with store-level fields (`rows`, `fileName`). Keep it in
+  `stores/<name>/type.ts` and have the store import domain types. Domain owns
+  `EditState` + `CellPosition`; store owns `CsvSpreadsheetState`. Dependency is always
+  `store → domain`, never `domain → store`. Selectors operating on the full store state
+  are store-layer code, not domain leakage.
 - **Write tabs, not spaces.** The repo's pre-commit hook runs `oxfmt --write` and silently
   reformats staged files; mismatched indentation surfaces as a noisy reformat in the diff.
 
