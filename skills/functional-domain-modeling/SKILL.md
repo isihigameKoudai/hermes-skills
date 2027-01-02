@@ -43,13 +43,16 @@ functions, not in conditionals scattered through the code.
 1. **Find the fake-parallel fields.** E.g. `selectedCell` / `editingCell` / `editValue`
    are one machine. Collapse to:
    `type EditState = { kind: 'idle' } | { kind: 'selected'; cell: P } | { kind: 'editing'; cell: P; draft: string }`.
-2. **Preserve the public API.** Keep the old field names as *derived* queries with the
+2. **Preserve the public API.** Keep the old field names as *derived* selectors with the
    SAME name and return type (`selectedCell = edit.kind === 'idle' ? null : edit.cell`),
-   so UI consumers change not at all. Derive in `queries.ts`, keep the union in `state`.
+   so UI consumers change not at all. Put the projections in `domains/<feature>/selectors.ts`
+   (the read side), and leave the store's `queries.ts` as a thin `{ ...selectors }` adapter.
+   Read (selectors) and write (reducer) are BOTH pure domain logic and live together in the
+   domain; the store holds only actions (side effects) / state (initial) / wiring.
 3. **Extract pure transitions** into a domain-object subfolder that OWNS its own types:
-   `domains/<feature>/{types.ts, reducer.ts, index.ts}`. Bundle them as ONE exported
-   `reducer` object (`reducer.selectCell(...)`, `reducer.commitEdit(...)`), not a dozen
-   named exports — actions then import one symbol. Each method is `(rows, current) => next`
+   `domains/<feature>/{types.ts, reducer.ts, selectors.ts, index.ts}`. Bundle them as ONE
+   exported `reducer` object (`reducer.selectCell(...)`, `reducer.commitEdit(...)`), not a
+   dozen named exports — actions then import one symbol. Each method is `(rows, current) => next`
    with no deps beyond the co-located types. The store imports FROM the domain, never the
    reverse (see type-cycle pitfall).
 4. **Brand the smart constructor's output.** `serializeCell` returns `CsvSafeValue`; make
